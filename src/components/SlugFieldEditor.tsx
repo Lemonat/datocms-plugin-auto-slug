@@ -2,19 +2,21 @@ import { useEffect, useMemo, useRef } from 'react';
 import type { RenderFieldExtensionCtx } from 'datocms-plugin-sdk';
 import { Canvas, FieldHint, Form, TextField } from 'datocms-react-ui';
 import type { ExtensionParameters } from '../types/plugin';
-import { buildSlug } from '../utils/buildSlug';
+import { buildSlug, readFormFieldValue } from '../utils/buildSlug';
 import { isPluginOwnedSlug, shouldSyncSlug } from '../utils/manualOverride';
 import { GeneratedSlugPreview } from './GeneratedSlugPreview';
 
-function readSlugValue(formValues: Record<string, unknown>, fieldPath: string): string {
-  const raw = formValues[fieldPath];
-  if (raw === null || raw === undefined) {
+function stringifySlugPart(value: unknown): string {
+  if (value === null || value === undefined) {
     return '';
   }
-  if (typeof raw === 'string') {
-    return raw;
+  if (typeof value === 'string') {
+    return value;
   }
-  return String(raw);
+  if (typeof value === 'number' || typeof value === 'boolean') {
+    return String(value);
+  }
+  return '';
 }
 
 type Props = {
@@ -25,16 +27,27 @@ type Props = {
 export function SlugFieldEditor({ ctx, params }: Props) {
   const prevComputedRef = useRef<string | null>(null);
 
+  const valueWritePath = useMemo(() => {
+    const { localized, api_key } = ctx.field.attributes;
+    if (localized) {
+      return `${api_key}.${ctx.locale}`;
+    }
+    return ctx.fieldPath;
+  }, [ctx.field.attributes.localized, ctx.field.attributes.api_key, ctx.locale, ctx.fieldPath]);
+
   const computed = useMemo(
     () => buildSlug(ctx.formValues, params, ctx.locale),
     [ctx.formValues, ctx.locale, params],
   );
 
-  const currentSlug = readSlugValue(ctx.formValues, ctx.fieldPath);
+  const currentSlug = stringifySlugPart(
+    readFormFieldValue(ctx.formValues, ctx.field.attributes.api_key, ctx.locale),
+  );
 
   const watchSnapshot = useMemo(() => {
     const keys = new Set<string>();
-    keys.add(ctx.fieldPath);
+    keys.add(valueWritePath);
+    keys.add(ctx.field.attributes.api_key);
     for (const k of params.sourceFields) {
       keys.add(k);
       keys.add(`${k}.${ctx.locale}`);
@@ -46,7 +59,7 @@ export function SlugFieldEditor({ ctx, params }: Props) {
       }
     }
     return JSON.stringify(snapshot);
-  }, [ctx.formValues, ctx.fieldPath, ctx.locale, params.sourceFields]);
+  }, [ctx.formValues, valueWritePath, ctx.field.attributes.api_key, ctx.locale, params.sourceFields]);
 
   useEffect(() => {
     if (ctx.disabled) {
@@ -62,7 +75,7 @@ export function SlugFieldEditor({ ctx, params }: Props) {
 
     if (params.debug) {
       console.debug('[datocms-plugin-auto-slug]', {
-        fieldPath: ctx.fieldPath,
+        valueWritePath,
         currentSlug,
         computed,
         previousComputed: prevComputedRef.current,
@@ -72,14 +85,14 @@ export function SlugFieldEditor({ ctx, params }: Props) {
     }
 
     if (should) {
-      void ctx.setFieldValue(ctx.fieldPath, computed);
+      void ctx.setFieldValue(valueWritePath, computed);
     }
 
     prevComputedRef.current = computed;
   }, [
     ctx.disabled,
     ctx.setFieldValue,
-    ctx.fieldPath,
+    valueWritePath,
     params,
     computed,
     currentSlug,
@@ -109,7 +122,7 @@ export function SlugFieldEditor({ ctx, params }: Props) {
   }
 
   const onChange = (newValue: string) => {
-    void ctx.setFieldValue(ctx.fieldPath, newValue);
+    void ctx.setFieldValue(valueWritePath, newValue);
   };
 
   return (

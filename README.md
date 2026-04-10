@@ -17,7 +17,7 @@ When you attach this extension to a **string** or **slug** field, it:
 - **Separator, prefix, suffix** — control how segments are joined before slugification.
 - **Update modes** — `smart`, `always`, `fill_if_empty`.
 - **Turkish-aware transliteration** — default maps `ı`, `İ`, `ş`, `Ş`, `ğ`, `Ğ`, `ü`, `Ü`, `ö`, `Ö`, `ç`, `Ç` to ASCII-friendly slug characters.
-- **Localized fields** — reads `fieldApiKey.<locale>` when present, otherwise `fieldApiKey`.
+- **Localized fields** — matches the [Plugin SDK form shape](https://www.datocms.com/docs/plugin-sdk/working-with-form-values): values are usually `formValues[apiKey]` as `{ "en": "...", "it": "..." }` (not only a flat `title.en` key). The plugin reads the **active locale** (`ctx.locale`) from that map and writes localized slug/string fields with `setFieldValue(\`${apiKey}.${locale}\`, value)`.
 - **Manual override detection** — compares the current slug to the live computed value and tracks the previous computed value to handle “stale auto” after source changes (see *Limitations*).
 - **Preview / helper text** — optional read-only preview of the generated slug and source list.
 - **Per-field JSON configuration** in the DatoCMS UI, with validation on save.
@@ -146,7 +146,7 @@ Example: `title = "Maya"` → `product-maya` → slugified to `product-maya`.
 ## Limitations and edge cases
 
 - **No separate “auto vs manual” flag in the API** — DatoCMS does not store plugin-specific metadata on the record. The plugin infers “auto” when the stored slug equals the **current** computed slug, or when it equals the **previous** computed slug while sources have moved (stale auto). If an editor manually enters **exactly** the same string the plugin would generate, it is **indistinguishable** from auto until sources change.
-- **Localized content** — The plugin reads `sourceField.locale` when that key exists in `formValues`, otherwise the non-localized key. Cross-locale or mixed rules are not handled automatically; extend `buildSlug` / `readFormFieldValue` if you need custom logic.
+- **Localized content** — Source fields must use the **field API keys** in `sourceFields` (e.g. `title`, `label`). Values are read from the nested per-locale object DatoCMS stores under each key. Cross-locale or mixed rules are not handled automatically; extend `buildSlug` / `readFormFieldValue` if you need custom logic.
 - **Blocks and nested paths** — Source fields are resolved as **top-level** form paths (`api_key` or `api_key.locale`). Nested block fields are not supported out of the box.
 - **Very dynamic `sourceFields`** — Changing parameters in a way that alters the computed slug may change what counts as “auto”; document that for editors.
 

@@ -14,21 +14,40 @@ function stringifyFormValue(value: unknown): string {
   return '';
 }
 
+function isLocaleMap(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
 /**
  * Reads a top-level field from DatoCMS form state.
- * Localized fields use `apiKey.locale`; non-localized fields use `apiKey`.
+ *
+ * Supports:
+ * - Non-localized: `formValues[apiKey]` as a scalar string.
+ * - Localized (DatoCMS): `formValues[apiKey]` as `{ [locale]: value }` (see Plugin SDK docs).
+ * - Legacy / alternate: `formValues[`${apiKey}.${locale}`]` as a scalar.
  */
 export function readFormFieldValue(
   formValues: Record<string, unknown>,
   fieldApiKey: string,
   locale: string,
 ): unknown {
-  const localizedKey = `${fieldApiKey}.${locale}`;
-  if (Object.prototype.hasOwnProperty.call(formValues, localizedKey)) {
-    return formValues[localizedKey];
+  const localizedDotKey = `${fieldApiKey}.${locale}`;
+  if (Object.prototype.hasOwnProperty.call(formValues, localizedDotKey)) {
+    return formValues[localizedDotKey];
   }
+
   if (Object.prototype.hasOwnProperty.call(formValues, fieldApiKey)) {
-    return formValues[fieldApiKey];
+    const raw = formValues[fieldApiKey];
+    if (isLocaleMap(raw)) {
+      if (locale in raw) {
+        return raw[locale];
+      }
+      const keys = Object.keys(raw);
+      if (keys.length === 1) {
+        return raw[keys[0]];
+      }
+    }
+    return raw;
   }
   return undefined;
 }

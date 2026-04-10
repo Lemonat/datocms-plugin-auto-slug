@@ -20,6 +20,7 @@ When you attach this extension to a **string** or **slug** field, it:
 - **Localized fields** — matches the [Plugin SDK form shape](https://www.datocms.com/docs/plugin-sdk/working-with-form-values): values are usually `formValues[apiKey]` as `{ "en": "...", "it": "..." }` (not only a flat `title.en` key). The plugin reads the **active locale** (`ctx.locale`) from that map and writes localized slug/string fields with `setFieldValue(\`${apiKey}.${locale}\`, value)`.
 - **Manual override detection** — compares the current slug to the live computed value and tracks the previous computed value to handle “stale auto” after source changes (see *Limitations*).
 - **Preview / helper text** — optional read-only preview of the generated slug and source list.
+- **Regenerate** — button next to the slug input that writes the current computed slug from source fields (see *Regenerate button* below).
 - **Per-field JSON configuration** in the DatoCMS UI, with validation on save.
 
 ## Installation (DatoCMS project)
@@ -95,6 +96,17 @@ Configure the extension in the field’s extension settings (JSON textarea). Val
 - **`smart`** — Updates when the slug is empty, or when it still matches the **auto-generated** value (including the “stale” case right after a source field changes). If the editor types a **different** value, the plugin treats it as **manual** and stops overwriting until the value matches the computed slug again or you clear it (depending on workflow).
 - **`always`** — Keeps the slug equal to the computed value whenever sources change (manual edits are overwritten on the next sync).
 - **`fill_if_empty`** — Only writes when the slug field is empty.
+
+### Regenerate button
+
+The **Regenerate** control sits beside the slug input. Clicking it applies the **current** computed slug (from your configured `sourceFields` and other options) to the field, the same value shown in the preview when enabled.
+
+Use it when:
+
+- **`updateMode` is `smart`** and you had manually edited the slug—auto-updates from sources are paused until the slug matches the computed value again; **Regenerate** applies that value immediately and restores the usual automatic behavior for subsequent source changes.
+- You want to **refresh** the slug from the latest title (or other sources) without clearing the field by hand.
+
+The button stays available when **`allowManualEditing`** is `false` (read-only input), so editors can still force a sync from sources. It is disabled when the field is disabled in DatoCMS.
 
 ## Example configurations
 

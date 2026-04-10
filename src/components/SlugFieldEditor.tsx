@@ -1,10 +1,19 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import type { RenderFieldExtensionCtx } from 'datocms-plugin-sdk';
-import { Canvas, FieldHint, Form, TextField } from 'datocms-react-ui';
+import {
+  Button,
+  Canvas,
+  FieldHint,
+  Form,
+  FormLabel,
+  TextInput,
+} from 'datocms-react-ui';
 import type { ExtensionParameters } from '../types/plugin';
 import { buildSlug, readFormFieldValue } from '../utils/buildSlug';
 import { isPluginOwnedSlug, shouldSyncSlug } from '../utils/manualOverride';
 import { GeneratedSlugPreview } from './GeneratedSlugPreview';
+
+const SLUG_INPUT_ID = 'auto-slug-value';
 
 function stringifySlugPart(value: unknown): string {
   if (value === null || value === undefined) {
@@ -125,35 +134,60 @@ export function SlugFieldEditor({ ctx, params }: Props) {
     void ctx.setFieldValue(valueWritePath, newValue);
   };
 
+  const onRegenerate = useCallback(() => {
+    void ctx.setFieldValue(valueWritePath, computed);
+  }, [ctx.setFieldValue, valueWritePath, computed]);
+
+  const showPrimaryHint = hintLines.length > 0 || params.previewEnabled;
+
   return (
     <Canvas ctx={ctx}>
       <Form>
-        <TextField
-          id="auto-slug-value"
-          name="auto-slug-value"
-          label={ctx.field.attributes.label}
-          hint={
-            <>
-              {hintLines.map((line, index) => (
-                <div key={index}>{line}</div>
-              ))}
-              {params.previewEnabled && (
-                <GeneratedSlugPreview
-                  sourceLabels={params.sourceFields}
-                  separator={params.separator}
-                  computedSlug={computed}
-                />
-              )}
-            </>
-          }
-          value={currentSlug}
-          onChange={onChange}
-          textInputProps={{
-            readOnly: !params.allowManualEditing,
-            disabled: ctx.disabled,
-            monospaced: true,
+        <FormLabel htmlFor={SLUG_INPUT_ID}>{ctx.field.attributes.label}</FormLabel>
+        <div
+          style={{
+            display: 'flex',
+            gap: 'var(--spacing-s)',
+            alignItems: 'center',
+            marginBottom: 'var(--spacing-s)',
           }}
-        />
+        >
+          <TextInput
+            id={SLUG_INPUT_ID}
+            name="auto-slug-value"
+            type="text"
+            value={currentSlug}
+            onChange={onChange}
+            monospaced
+            disabled={ctx.disabled}
+            readOnly={!params.allowManualEditing}
+            style={{ flex: 1, minWidth: 0 }}
+          />
+          <Button
+            type="button"
+            buttonType="muted"
+            buttonSize="s"
+            disabled={ctx.disabled}
+            onClick={onRegenerate}
+            aria-label="Regenerate slug from source fields"
+          >
+            Regenerate
+          </Button>
+        </div>
+        {showPrimaryHint && (
+          <FieldHint>
+            {hintLines.map((line, index) => (
+              <div key={index}>{line}</div>
+            ))}
+            {params.previewEnabled && (
+              <GeneratedSlugPreview
+                sourceLabels={params.sourceFields}
+                separator={params.separator}
+                computedSlug={computed}
+              />
+            )}
+          </FieldHint>
+        )}
         {!params.previewEnabled && params.sourceFields.length > 0 && (
           <FieldHint>
             Sources: {params.sourceFields.join(` ${params.separator} `)}
